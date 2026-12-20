@@ -8,6 +8,9 @@
 #include <mutex>
 #include <set>
 
+extern "C" void *objc_autoreleasePoolPush(void);
+extern "C" void objc_autoreleasePoolPop(void *pool);
+
 @class OPView;
 
 struct HWND__ {
@@ -481,6 +484,9 @@ OPAppDelegate *g_appDelegate = nil;
 }
 
 namespace oplat {
+
+AutoreleasePool::AutoreleasePool() : token(objc_autoreleasePoolPush()) {}
+AutoreleasePool::~AutoreleasePool() { objc_autoreleasePoolPop(token); }
 
 void Init()
 {

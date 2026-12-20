@@ -677,66 +677,68 @@ bool ParseDDS(const uint8_t *data, size_t size, Image &img, bool headerOnly)
 
 bool ParseImageIO(const uint8_t *data, size_t size, Image &img, bool headerOnly)
 {
-	CFDataRef cd = CFDataCreateWithBytesNoCopy(nullptr, data, (CFIndex)size, kCFAllocatorNull);
-	CGImageSourceRef src = CGImageSourceCreateWithData(cd, nullptr);
-	CFRelease(cd);
-	if (!src) return false;
-	bool ok = false;
-	CFStringRef type = CGImageSourceGetType(src);
-	img.ff = D3DXIFF_PNG;
-	if (type) {
-		NSString *t = (__bridge NSString *)type;
-		if ([t isEqualToString:UTTypeJPEG.identifier]) img.ff = D3DXIFF_JPG;
-		else if ([t isEqualToString:UTTypeBMP.identifier]) img.ff = D3DXIFF_BMP;
-		else if ([t containsString:@"tga"]) img.ff = D3DXIFF_TGA;
-		else if ([t isEqualToString:UTTypePNG.identifier]) img.ff = D3DXIFF_PNG;
-	}
-	if (headerOnly) {
-		CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(src, 0, nullptr);
-		if (props) {
-			NSDictionary *d = (__bridge NSDictionary *)props;
-			img.w = [d[(NSString *)kCGImagePropertyPixelWidth] unsignedIntValue];
-			img.h = [d[(NSString *)kCGImagePropertyPixelHeight] unsignedIntValue];
-			img.fmt = [d[(NSString *)kCGImagePropertyHasAlpha] boolValue] ? D3DFMT_A8R8G8B8 : D3DFMT_X8R8G8B8;
-			ok = img.w && img.h;
-			CFRelease(props);
+	@autoreleasepool {
+		CFDataRef cd = CFDataCreateWithBytesNoCopy(nullptr, data, (CFIndex)size, kCFAllocatorNull);
+		CGImageSourceRef src = CGImageSourceCreateWithData(cd, nullptr);
+		CFRelease(cd);
+		if (!src) return false;
+		bool ok = false;
+		CFStringRef type = CGImageSourceGetType(src);
+		img.ff = D3DXIFF_PNG;
+		if (type) {
+			NSString *t = (__bridge NSString *)type;
+			if ([t isEqualToString:UTTypeJPEG.identifier]) img.ff = D3DXIFF_JPG;
+			else if ([t isEqualToString:UTTypeBMP.identifier]) img.ff = D3DXIFF_BMP;
+			else if ([t containsString:@"tga"]) img.ff = D3DXIFF_TGA;
+			else if ([t isEqualToString:UTTypePNG.identifier]) img.ff = D3DXIFF_PNG;
 		}
+		if (headerOnly) {
+			CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(src, 0, nullptr);
+			if (props) {
+				NSDictionary *d = (__bridge NSDictionary *)props;
+				img.w = [d[(NSString *)kCGImagePropertyPixelWidth] unsignedIntValue];
+				img.h = [d[(NSString *)kCGImagePropertyPixelHeight] unsignedIntValue];
+				img.fmt = [d[(NSString *)kCGImagePropertyHasAlpha] boolValue] ? D3DFMT_A8R8G8B8 : D3DFMT_X8R8G8B8;
+				ok = img.w && img.h;
+				CFRelease(props);
+			}
+			CFRelease(src);
+			return ok;
+		}
+		CGImageRef ci = CGImageSourceCreateImageAtIndex(src, 0, nullptr);
 		CFRelease(src);
-		return ok;
-	}
-	CGImageRef ci = CGImageSourceCreateImageAtIndex(src, 0, nullptr);
-	CFRelease(src);
-	if (!ci) return false;
-	img.w = (UINT)CGImageGetWidth(ci);
-	img.h = (UINT)CGImageGetHeight(ci);
-	CGImageAlphaInfo ai = CGImageGetAlphaInfo(ci);
-	bool alpha = !(ai == kCGImageAlphaNone || ai == kCGImageAlphaNoneSkipFirst || ai == kCGImageAlphaNoneSkipLast);
-	img.fmt = alpha ? D3DFMT_A8R8G8B8 : D3DFMT_X8R8G8B8;
-	img.levels = 1;
-	img.subs.assign(1, std::vector<uint8_t>((size_t)img.w * img.h * 4));
-	CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-	CGContextRef ctx = CGBitmapContextCreate(img.subs[0].data(), img.w, img.h, 8, img.w * 4, cs,
-		kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-	CGColorSpaceRelease(cs);
-	if (ctx) {
-		CGContextSetBlendMode(ctx, kCGBlendModeCopy);
-		CGContextDrawImage(ctx, CGRectMake(0, 0, img.w, img.h), ci);
-		CGContextRelease(ctx);
-		if (alpha) {
-			uint8_t *px = img.subs[0].data();
-			for (size_t i = 0; i < (size_t)img.w * img.h; i++, px += 4) {
-				uint8_t a = px[3];
-				if (a && a < 255) {
-					px[0] = (uint8_t)std::min(255, px[0] * 255 / a);
-					px[1] = (uint8_t)std::min(255, px[1] * 255 / a);
-					px[2] = (uint8_t)std::min(255, px[2] * 255 / a);
+		if (!ci) return false;
+		img.w = (UINT)CGImageGetWidth(ci);
+		img.h = (UINT)CGImageGetHeight(ci);
+		CGImageAlphaInfo ai = CGImageGetAlphaInfo(ci);
+		bool alpha = !(ai == kCGImageAlphaNone || ai == kCGImageAlphaNoneSkipFirst || ai == kCGImageAlphaNoneSkipLast);
+		img.fmt = alpha ? D3DFMT_A8R8G8B8 : D3DFMT_X8R8G8B8;
+		img.levels = 1;
+		img.subs.assign(1, std::vector<uint8_t>((size_t)img.w * img.h * 4));
+		CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+		CGContextRef ctx = CGBitmapContextCreate(img.subs[0].data(), img.w, img.h, 8, img.w * 4, cs,
+			kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+		CGColorSpaceRelease(cs);
+		if (ctx) {
+			CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+			CGContextDrawImage(ctx, CGRectMake(0, 0, img.w, img.h), ci);
+			CGContextRelease(ctx);
+			if (alpha) {
+				uint8_t *px = img.subs[0].data();
+				for (size_t i = 0; i < (size_t)img.w * img.h; i++, px += 4) {
+					uint8_t a = px[3];
+					if (a && a < 255) {
+						px[0] = (uint8_t)std::min(255, px[0] * 255 / a);
+						px[1] = (uint8_t)std::min(255, px[1] * 255 / a);
+						px[2] = (uint8_t)std::min(255, px[2] * 255 / a);
+					}
 				}
 			}
+			ok = true;
 		}
-		ok = true;
+		CGImageRelease(ci);
+		return ok;
 	}
-	CGImageRelease(ci);
-	return ok;
 }
 
 bool ParseImage(const void *data, size_t size, Image &img, bool headerOnly = false)
@@ -1023,44 +1025,46 @@ bool WriteDDS(const char *file, Texture *t)
 
 bool WriteImageIO(const char *file, D3DXIMAGE_FILEFORMAT ff, D3DFORMAT fmt, const uint8_t *data, UINT pitch, UINT w, UINT h)
 {
-	FImage img;
-	if (!Decode(fmt, data, pitch, w, h, img)) return false;
-	std::vector<uint8_t> bgra((size_t)w * h * 4);
-	bool alpha = ff == D3DXIFF_PNG || ff == D3DXIFF_TGA;
-	for (size_t i = 0; i < img.px.size(); i++) {
-		const RGBA &c = img.px[i];
-		uint8_t a = alpha ? (uint8_t)Q(c.a, 8) : 255;
-		bgra[i * 4 + 0] = (uint8_t)(Q(c.b, 8) * a / 255);
-		bgra[i * 4 + 1] = (uint8_t)(Q(c.g, 8) * a / 255);
-		bgra[i * 4 + 2] = (uint8_t)(Q(c.r, 8) * a / 255);
-		bgra[i * 4 + 3] = a;
+	@autoreleasepool {
+		FImage img;
+		if (!Decode(fmt, data, pitch, w, h, img)) return false;
+		std::vector<uint8_t> bgra((size_t)w * h * 4);
+		bool alpha = ff == D3DXIFF_PNG || ff == D3DXIFF_TGA;
+		for (size_t i = 0; i < img.px.size(); i++) {
+			const RGBA &c = img.px[i];
+			uint8_t a = alpha ? (uint8_t)Q(c.a, 8) : 255;
+			bgra[i * 4 + 0] = (uint8_t)(Q(c.b, 8) * a / 255);
+			bgra[i * 4 + 1] = (uint8_t)(Q(c.g, 8) * a / 255);
+			bgra[i * 4 + 2] = (uint8_t)(Q(c.r, 8) * a / 255);
+			bgra[i * 4 + 3] = a;
+		}
+		CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+		CGContextRef ctx = CGBitmapContextCreate(bgra.data(), w, h, 8, w * 4, cs,
+			(alpha ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst) | kCGBitmapByteOrder32Little);
+		CGColorSpaceRelease(cs);
+		if (!ctx) return false;
+		CGImageRef ci = CGBitmapContextCreateImage(ctx);
+		CGContextRelease(ctx);
+		UTType *type = UTTypePNG;
+		switch (ff) {
+		case D3DXIFF_JPG: type = UTTypeJPEG; break;
+		case D3DXIFF_BMP: case D3DXIFF_DIB: type = UTTypeBMP; break;
+		case D3DXIFF_TGA: type = [UTType typeWithIdentifier:@"com.truevision.tga-image"] ?: UTTypePNG; break;
+		default: break;
+		}
+		std::string p = file;
+		for (char &c : p) if (c == '\\') c = '/';
+		NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:p.c_str()]];
+		CGImageDestinationRef dst = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)type.identifier, 1, nullptr);
+		bool ok = false;
+		if (dst) {
+			CGImageDestinationAddImage(dst, ci, nullptr);
+			ok = CGImageDestinationFinalize(dst);
+			CFRelease(dst);
+		}
+		CGImageRelease(ci);
+		return ok;
 	}
-	CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-	CGContextRef ctx = CGBitmapContextCreate(bgra.data(), w, h, 8, w * 4, cs,
-		(alpha ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst) | kCGBitmapByteOrder32Little);
-	CGColorSpaceRelease(cs);
-	if (!ctx) return false;
-	CGImageRef ci = CGBitmapContextCreateImage(ctx);
-	CGContextRelease(ctx);
-	UTType *type = UTTypePNG;
-	switch (ff) {
-	case D3DXIFF_JPG: type = UTTypeJPEG; break;
-	case D3DXIFF_BMP: case D3DXIFF_DIB: type = UTTypeBMP; break;
-	case D3DXIFF_TGA: type = [UTType typeWithIdentifier:@"com.truevision.tga-image"] ?: UTTypePNG; break;
-	default: break;
-	}
-	std::string p = file;
-	for (char &c : p) if (c == '\\') c = '/';
-	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:p.c_str()]];
-	CGImageDestinationRef dst = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)type.identifier, 1, nullptr);
-	bool ok = false;
-	if (dst) {
-		CGImageDestinationAddImage(dst, ci, nullptr);
-		ok = CGImageDestinationFinalize(dst);
-		CFRelease(dst);
-	}
-	CGImageRelease(ci);
-	return ok;
 }
 
 }
