@@ -194,6 +194,7 @@ class PlaybackAnnotation: public ScreenAnnotation
 
 extern "C" __attribute__((visibility("default"))) int OrbiterMain (int argc, char **argv)
 {
+	oplat::AutoreleasePool pool;
 	SetRootDirectory();
 	oplat::Init();
 
@@ -977,6 +978,7 @@ INT Orbiter::Run ()
 	// list in the launchpad dialog
 
 	for (;;) {
+		oplat::AutoreleasePool pool;
 		// While a session runs, poll for events and use the rest of the frame
 		// for the simulation. Otherwise block until something happens.
 		bool launchpadVisible = m_pLaunchpad && m_pLaunchpad->Visible();
@@ -1014,6 +1016,7 @@ INT Orbiter::Run ()
 
 void Orbiter::SingleFrame ()
 {
+	oplat::AutoreleasePool pool;
 	if (bSession) {
 		if (bAllowInput) bActive = true, bAllowInput = false;
 		if (BeginTimeStep (bRunning)) {

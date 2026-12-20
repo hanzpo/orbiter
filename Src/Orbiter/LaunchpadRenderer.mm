@@ -73,6 +73,7 @@ void LaunchpadRenderer::EndFrame(ImDrawData *drawData)
 		[cmd presentDrawable:impl->drawable];
 		[cmd commit];
 	}
+	impl->pass.colorAttachments[0].texture = nil;
 	impl->drawable = nil;
 }
 

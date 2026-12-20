@@ -34,6 +34,15 @@ struct DisplayMode {
 };
 
 __attribute__((visibility("default"))) void Init();
+
+struct __attribute__((visibility("default"))) AutoreleasePool {
+	void *token;
+	AutoreleasePool();
+	~AutoreleasePool();
+	AutoreleasePool(const AutoreleasePool &) = delete;
+	AutoreleasePool &operator=(const AutoreleasePool &) = delete;
+};
+
 __attribute__((visibility("default"))) HWND OpenWindow(const WindowDesc &desc);
 __attribute__((visibility("default"))) HWND OpenBackdropWindow();
 __attribute__((visibility("default"))) void SetWindowProc(HWND hWnd, WNDPROC proc);
